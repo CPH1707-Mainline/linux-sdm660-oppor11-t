@@ -13,6 +13,9 @@
 #include <dt-bindings/sound/qcom,q6afe.h>
 #include <dt-bindings/sound/qcom,q6asm.h>
 
+/* Jason GPIO 62 supplies its LCD. The R11T AMOLED uses PMIC rails. */
+/delete-node/ &disp_vdd_vreg;
+
 /*
  * Stock OPPO R11T PIL layout (from running.dts):
  *  mpss  @0x8ac00000 size 0x07e00000
