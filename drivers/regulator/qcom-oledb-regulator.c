@@ -33,11 +33,6 @@ struct qcom_oledb {
 	struct regulator_dev *rdev;
 };
 
-static int oledb_write(struct qcom_oledb *oledb, u16 off, u8 val)
-{
-	return regmap_write(oledb->regmap, oledb->base + off, val);
-}
-
 static int oledb_update(struct qcom_oledb *oledb, u16 off, u8 mask, u8 val)
 {
 	return regmap_update_bits(oledb->regmap, oledb->base + off, mask, val);
