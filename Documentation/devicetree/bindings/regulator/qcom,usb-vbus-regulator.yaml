@@ -25,6 +25,7 @@ properties:
   compatible:
     oneOf:
       - enum:
+          - qcom,pm660-vbus-reg
           - qcom,pm8150b-vbus-reg
           - qcom,pm4125-vbus-reg
       - items:

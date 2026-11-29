@@ -1820,57 +1820,6 @@ static void check_speed_bin(struct device *dev)
 	devm_pm_opp_set_supported_hw(dev, &val, 1);
 }
 
-/* TODO: this is a copy from a6xx one */
-static u32 fuse_to_supp_hw(const struct adreno_info *info, u32 fuse)
-{
-	if (!info->speedbins)
-		return UINT_MAX;
-
-	for (int i = 0; info->speedbins[i].fuse != SHRT_MAX; i++)
-		if (info->speedbins[i].fuse == fuse)
-			return BIT(info->speedbins[i].speedbin);
-
-	return UINT_MAX;
-}
-
-/* Unlike a6xx_set_supported_hw, we don't need to handle softfuse quirks here */
-static int a5xx_set_supported_hw(struct device *dev, const struct adreno_info *info)
-{
-	u32 supp_hw;
-	u32 speedbin;
-	int ret;
-
-	ret = adreno_read_speedbin(dev, &speedbin);
-	/*
-	 * -ENOENT means that the platform doesn't support speedbin which is
-	 * fine
-	 */
-	if (ret == -ENOENT) {
-		return 0;
-	} else if (ret) {
-		return dev_err_probe(dev, ret,
-			"failed to read speed-bin. Some OPPs may not be supported by hardware\n");
-	}
-
-	supp_hw = fuse_to_supp_hw(info, speedbin);
-	dev_info(dev, "GPU speedbin fuse %d (0x%x), mapped to opp-supp-hw 0x%x\n",
-		speedbin, speedbin, supp_hw);
-
-	if (supp_hw == UINT_MAX) {
-		DRM_DEV_ERROR(dev,
-			"missing support for speed-bin: %u. Some OPPs may not be supported by hardware\n",
-			speedbin);
-		supp_hw = BIT(0); /* Default */
-	}
-
-	ret = devm_pm_opp_set_supported_hw(dev, &supp_hw, 1);
-	if (ret)
-		return ret;
-
-	return 0;
-}
-
-
 static struct msm_gpu *a5xx_gpu_init(struct drm_device *dev)
 {
 	struct msm_drm_private *priv = dev->dev_private;
@@ -1880,7 +1829,6 @@ static struct msm_gpu *a5xx_gpu_init(struct drm_device *dev)
 	struct adreno_gpu *adreno_gpu;
 	struct msm_gpu *gpu;
 	unsigned int nr_rings;
-	u32 speedbin;
 	int ret;
 
 	a5xx_gpu = kzalloc_obj(*a5xx_gpu);
@@ -1904,7 +1852,7 @@ static struct msm_gpu *a5xx_gpu_init(struct drm_device *dev)
 	if (of_machine_is_compatible("qcom,sdm630") ||
 	    of_machine_is_compatible("qcom,sdm636") ||
 	    of_machine_is_compatible("qcom,sdm660")) {
-		ret = a5xx_set_supported_hw(&pdev->dev, config->info);
+		ret = adreno_set_supported_hw(&pdev->dev, config->info);
 		if (ret) {
 			dev_err(&pdev->dev, "Failed to set opp-supported-hw: %d\n", ret);
 			return ERR_PTR(ret);
@@ -1923,11 +1871,6 @@ static struct msm_gpu *a5xx_gpu_init(struct drm_device *dev)
 		a5xx_destroy(&(a5xx_gpu->base.base));
 		return ERR_PTR(ret);
 	}
-
-	/* Set the speedbin value that is passed to userspace */
-	if (adreno_read_speedbin(&pdev->dev, &speedbin) || !speedbin)
-		speedbin = 0xffff;
-	adreno_gpu->speedbin = (uint16_t) (0xffff & speedbin);
 
 	msm_mmu_set_fault_handler(to_msm_vm(gpu->vm)->mmu, gpu,
 				  a5xx_fault_handler);

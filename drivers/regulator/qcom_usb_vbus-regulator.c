@@ -39,10 +39,15 @@ struct qcom_usb_vbus_reg_data {
 	const unsigned int *volt_table;
 	unsigned int n_voltages;
 	const struct regulator_ops *ops;
+	bool disable_at_probe;
 };
 
 static const unsigned int curr_table[] = {
 	500000, 1000000, 1500000, 2000000, 2500000, 3000000,
+};
+
+static const unsigned int pm660_curr_table[] = {
+	500000, 750000, 1000000, 1250000, 1500000,
 };
 
 static const unsigned int pm4125_vboost_table[] = {
@@ -66,6 +71,19 @@ static const struct qcom_usb_vbus_reg_data pm8150b_data = {
 	.curr_table = curr_table,
 	.n_current_limits = ARRAY_SIZE(curr_table),
 	.ops = &qcom_usb_vbus_reg_ops,
+};
+
+/* PM660's OTG command/config registers follow its DCDC peripheral. */
+static const struct qcom_usb_vbus_reg_data pm660_data = {
+	.cmd_otg = 0x140,
+	.otg_cfg = 0x153,
+	.otg_en_src_cfg = OTG_EN_SRC_CFG,
+	.csel_reg = 0x42,
+	.csel_mask = OTG_CURRENT_LIMIT_MASK,
+	.curr_table = pm660_curr_table,
+	.n_current_limits = ARRAY_SIZE(pm660_curr_table),
+	.ops = &qcom_usb_vbus_reg_ops,
+	.disable_at_probe = true,
 };
 
 static const struct regulator_ops qcom_usb_vbus_pm4125_reg_ops = {
@@ -159,11 +177,14 @@ static int qcom_usb_vbus_regulator_probe(struct platform_device *pdev)
 
 	/* Disable HW logic for VBUS enable */
 	regmap_update_bits(regmap, base + data->otg_cfg, data->otg_en_src_cfg, 0);
+	if (data->disable_at_probe)
+		regmap_update_bits(regmap, rdesc->enable_reg, OTG_EN, 0);
 
 	return 0;
 }
 
 static const struct of_device_id qcom_usb_vbus_regulator_match[] = {
+	{ .compatible = "qcom,pm660-vbus-reg", .data = &pm660_data },
 	{ .compatible = "qcom,pm8150b-vbus-reg", .data = &pm8150b_data },
 	{ .compatible = "qcom,pm4125-vbus-reg",  .data = &pm4125_data },
 	{ }
