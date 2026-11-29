@@ -10,6 +10,7 @@
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
 #include <linux/debugfs.h>
 #include <linux/kthread.h>
+#include <linux/of.h>
 #include <linux/seq_file.h>
 
 #include <drm/drm_atomic.h>
@@ -2647,8 +2648,8 @@ static int dpu_encoder_setup_display(struct dpu_encoder_virt *dpu_enc,
 	DPU_DEBUG("dsi_info->num_of_h_tiles %d\n", disp_info->num_of_h_tiles);
 
 	if (disp_info->intf_type != INTF_WB)
-		dpu_enc->idle_pc_supported =
-				dpu_kms->catalog->caps->has_idle_pc;
+		dpu_enc->idle_pc_supported = dpu_kms->catalog->caps->has_idle_pc &&
+			!(disp_info->is_cmd_mode && of_machine_is_compatible("oppo,r11t"));
 
 	mutex_lock(&dpu_enc->enc_lock);
 	for (i = 0; i < disp_info->num_of_h_tiles && !ret; i++) {
