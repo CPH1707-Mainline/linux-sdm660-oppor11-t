@@ -381,18 +381,22 @@ int msm_dsi_runtime_resume(struct device *dev)
 int dsi_link_clk_set_rate_6g(struct msm_dsi_host *msm_host)
 {
 	unsigned long byte_intf_clk_rate;
-	long rounded_byte_clk_rate;
 	int ret;
 
-	rounded_byte_clk_rate = clk_round_rate(msm_host->byte_clk,
-					       msm_host->byte_clk_rate);
-	if (rounded_byte_clk_rate < 0) {
-		pr_err("%s: failed to round byte clock rate, %ld\n",
-		       __func__, rounded_byte_clk_rate);
-		return rounded_byte_clk_rate;
-	}
+	/* The R11T command panel uses the unrounded link rate across modesets. */
+	if (!of_machine_is_compatible("oppo,r11t")) {
+		long rounded_byte_clk_rate;
 
-	msm_host->byte_clk_rate = rounded_byte_clk_rate;
+		rounded_byte_clk_rate = clk_round_rate(msm_host->byte_clk,
+						       msm_host->byte_clk_rate);
+		if (rounded_byte_clk_rate < 0) {
+			pr_err("%s: failed to round byte clock rate, %ld\n",
+			       __func__, rounded_byte_clk_rate);
+			return rounded_byte_clk_rate;
+		}
+
+		msm_host->byte_clk_rate = rounded_byte_clk_rate;
+	}
 
 	DBG("Set clk rates: pclk=%lu, byteclk=%lu",
 	    msm_host->pixel_clk_rate, msm_host->byte_clk_rate);
@@ -564,6 +568,9 @@ error:
 
 void dsi_link_clk_disable_6g(struct msm_dsi_host *msm_host)
 {
+	if (of_machine_is_compatible("oppo,r11t"))
+		dev_pm_opp_set_rate(&msm_host->pdev->dev, 0);
+
 	clk_disable_unprepare(msm_host->esc_clk);
 	clk_disable_unprepare(msm_host->pixel_clk);
 	clk_disable_unprepare(msm_host->byte_intf_clk);
