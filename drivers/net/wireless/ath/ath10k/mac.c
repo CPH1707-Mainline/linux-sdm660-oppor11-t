@@ -3448,6 +3448,13 @@ static int ath10k_update_channel_list(struct ath10k *ar)
 			 */
 			ch->passive |= ch->chan_radar;
 
+			/* Mixed active/passive 5 GHz scans can miss DFS beacons
+			 * with the WCN3990 firmware on the R11T.
+			 */
+			if (band == NL80211_BAND_5GHZ && QCA_REV_WCN3990(ar) &&
+			    of_machine_is_compatible("oppo,r11t"))
+				ch->passive = true;
+
 			ch->freq = channel->center_freq;
 			ch->band_center_freq1 = channel->center_freq;
 			ch->min_power = 0;
