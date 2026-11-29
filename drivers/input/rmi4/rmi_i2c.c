@@ -4,6 +4,7 @@
  * Copyright (c) 2011 Unixphere
  */
 
+#include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/rmi.h>
 #include <linux/of.h>
@@ -13,6 +14,7 @@
 #include "rmi_driver.h"
 
 #define BUFFER_SIZE_INCREMENT 32
+#define DEFAULT_RESET_DELAY_MS 100
 
 /**
  * struct rmi_i2c_xport - stores information for i2c communication
@@ -290,6 +292,7 @@ static int rmi_i2c_probe(struct i2c_client *client)
 	struct rmi_device_platform_data *client_pdata =
 					dev_get_platdata(&client->dev);
 	struct rmi_i2c_xport *rmi_i2c;
+	struct gpio_desc *reset_gpio;
 	int error;
 
 	rmi_i2c = devm_kzalloc(&client->dev, sizeof(struct rmi_i2c_xport),
@@ -363,6 +366,12 @@ static int rmi_i2c_probe(struct i2c_client *client)
 		return 0;
 	}
 
+	reset_gpio = devm_gpiod_get_optional(&client->dev, "reset",
+					     GPIOD_OUT_HIGH);
+	if (IS_ERR(reset_gpio))
+		return dev_err_probe(&client->dev, PTR_ERR(reset_gpio),
+				     "failed to get reset GPIO\n");
+
 	error = regulator_bulk_enable(ARRAY_SIZE(rmi_i2c->supplies),
 				      rmi_i2c->supplies);
 	if (error)
@@ -370,6 +379,15 @@ static int rmi_i2c_probe(struct i2c_client *client)
 	rmi_i2c->powered = true;
 
 	msleep(rmi_i2c->startup_delay);
+	if (reset_gpio) {
+		u32 reset_delay = 0;
+
+		of_property_read_u32(client->dev.of_node, "syna,reset-delay-ms",
+				     &reset_delay);
+		usleep_range(10000, 20000);
+		gpiod_set_value_cansleep(reset_gpio, 0);
+		msleep(reset_delay ?: DEFAULT_RESET_DELAY_MS);
+	}
 
 	/*
 	 * Setting the page to zero will (a) make sure the PSR is in a
